@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { runAuditRules } from "@/lib/audit/engines";
 import { TOOL_PRICING, USE_CASES, type ToolId, type UseCase } from "@/lib/audit/pricing";
-import type { PricingLineItem } from "@/lib/audit/types";
+import type { AuditOutput, PricingLineItem } from "@/lib/audit/types";
 
 const STORAGE_KEY = "spendsmart-day2-spend-form";
 
@@ -65,6 +66,7 @@ function toLineItems(state: SpendFormState): PricingLineItem[] {
 
 export function SpendForm() {
   const [state, setState] = useState<SpendFormState>(() => buildInitialState());
+  const [audit, setAudit] = useState<AuditOutput | null>(null);
 
   useEffect(() => {
     const cached = localStorage.getItem(STORAGE_KEY);
@@ -242,7 +244,57 @@ export function SpendForm() {
           })}
         </div>
 
+        <button
+          type="button"
+          className="mt-5 rounded-md bg-emerald-500 px-4 py-2 font-medium text-slate-950 hover:bg-emerald-400"
+          onClick={() =>
+            setAudit(
+              runAuditRules({
+                companyName: state.companyName,
+                useCase: state.useCase,
+                lineItems,
+              }),
+            )
+          }
+        >
+          Run audit engine
+        </button>
       </section>
+
+      {audit && (
+        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-6">
+          <h3 className="text-lg font-semibold">Audit output</h3>
+          <p className="mt-2 text-sm text-slate-300">{audit.summary}</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border border-slate-700 p-3 text-sm">
+              <p className="text-slate-400">Current monthly spend</p>
+              <p className="mt-1 text-xl font-semibold">${audit.totalMonthlySpend.toFixed(2)}</p>
+            </div>
+            <div className="rounded-lg border border-slate-700 p-3 text-sm">
+              <p className="text-slate-400">Potential savings</p>
+              <p className="mt-1 text-xl font-semibold text-emerald-300">
+                ${audit.potentialSavingsMonthly.toFixed(2)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-700 p-3 text-sm">
+              <p className="text-slate-400">Optimized monthly spend</p>
+              <p className="mt-1 text-xl font-semibold">${audit.optimizedMonthlySpend.toFixed(2)}</p>
+            </div>
+          </div>
+
+          <ul className="mt-4 space-y-2">
+            {audit.findings.map((finding, index) => (
+              <li key={`${finding.type}-${index}`} className="rounded-md border border-slate-700 p-3 text-sm">
+                <p className="font-medium">{finding.title}</p>
+                <p className="mt-1 text-slate-300">{finding.detail}</p>
+                <p className="mt-1 text-emerald-300">
+                  Est. savings: ${finding.savingsEstimateMonthly.toFixed(2)}/month
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
